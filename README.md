@@ -72,7 +72,18 @@ Open [http://localhost:5173](http://localhost:5173).
 
 ## Testing
 
-This project includes Playwright end-to-end tests for creating, editing, deleting, searching, filtering, resetting filters, and empty states.
+This project includes 8 Playwright end-to-end tests covering:
+
+- Create a bug
+- Validate the mandatory fields
+- Delete a bug
+- Edit a bug
+- Search a bug
+- Filter bugs
+- Reset the filters
+- Show empty state in case of no matching bugs
+
+Tests run automatically via CI on every push.
 
 Run tests:
 
@@ -85,6 +96,8 @@ Run production build:
 ```bash
 npm run build
 ```
+
+Test reports are available as artifacts in GitHub Actions after each run.
 
 ---
 
@@ -108,14 +121,6 @@ This project uses GitHub Actions to run build and Playwright tests on pushes and
 - Git workflow — branching, committing, merging
 - CI checks with GitHub Actions
 - Deployment with Vercel
-
----
-
-## What's Next
-
-- Backend API with Node.js + Express
-- MongoDB database to replace localStorage
-- Deeper CI/CD workflow and deployment automation
 
 ---
 
