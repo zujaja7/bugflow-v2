@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node src/index.ts",
     "export-json": "node src/export-json.ts",
+    "reproduce": "node src/reproduce-cli.ts",
     "typecheck": "tsc -p ."
   }
 }

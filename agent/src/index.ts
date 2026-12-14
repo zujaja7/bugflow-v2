@@ -7,9 +7,11 @@ import { relative } from "node:path";
 import { askClaude, extractJson } from "./claude.ts";
 import { questionsPrompt, reportPrompt } from "./prompts.ts";
 import { loadPastReports, saveBugJson, saveReport, toMarkdown } from "./reports.ts";
+import { reproduce } from "./reproduce.ts";
 import { SEVERITIES, type BugReport, type Clarification, type Severity } from "./types.ts";
 
 const MAX_QUESTIONS = 3;
+const skipRepro = process.argv.includes("--no-repro");
 
 // Reads your typed answers one line at a time.
 const terminal = createInterface({ input: process.stdin, output: process.stdout });
@@ -25,7 +27,7 @@ async function main(): Promise<void> {
   console.log("\n🐞 BugFlow Agent\n");
 
   // Step 1: get the rough note — either from the command line or by asking for it.
-  const note = process.argv.slice(2).join(" ").trim() || (await ask("Describe the bug (rough notes are fine):\n> "));
+  const note = process.argv.slice(2).filter((a) => a !== "--no-repro").join(" ").trim() ||(await ask("Describe the bug (rough notes are fine):\n> "));
   if (!note) {
     console.log("No bug note given — nothing to do.");
     return;
@@ -63,6 +65,19 @@ async function main(): Promise<void> {
   console.log("─".repeat(60));
   console.log(`\n✅ Saved to ${relative(process.cwd(), path) || path}`);
   console.log(`   App import file: ${relative(process.cwd(), jsonPath) || jsonPath}\n`);
+
+  // Step 5 (part 2): try to reproduce the bug in a real browser.
+  if (skipRepro) return;
+  console.log("🔁 Trying to reproduce it in the local app…");
+  try {
+    const v = await reproduce(path);
+    console.log(`\nVerdict: ${v.verdict.toUpperCase()} — ${v.reason}`);
+    console.log(`Added to the report. Screenshots: ${relative(process.cwd(), v.runDir)}/\n`);
+  } catch (err) {
+    // The report is already saved, so a browser problem shouldn't lose anything.
+    console.log(`\n⚠️  Couldn't try to reproduce: ${err instanceof Error ? err.message : String(err)}`);
+    console.log(`   Try again later with: npm run reproduce -- ${relative(process.cwd(), path)}\n`);
+  }
 }
 
 /** Fills in safe defaults in case Claude leaves a field out or uses an unexpected severity. */

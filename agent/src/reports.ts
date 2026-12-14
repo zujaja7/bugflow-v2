@@ -79,6 +79,28 @@ export function saveReport(markdown: string, title: string, createdAt: Date): st
 }
 
 /**
+ * Adds (or replaces) the "## Reproduction" section, placed just above the original note.
+ */
+export function addReproductionToReport(
+  markdownPath: string,
+  v: { verdict: string; reason: string; attempts: number; stepsUsed: number },
+  summaryLink: string,
+): void {
+  const section = [
+    "## Reproduction",
+    "",
+    `**Verdict:** ${v.verdict[0].toUpperCase()}${v.verdict.slice(1)} — ${v.reason}  `,
+    `**Checked:** ${formatDate(new Date())} in the local app · ${v.attempts} attempt(s), ${v.stepsUsed} browser step(s) · [screenshots and steps](${summaryLink})`,
+    "",
+  ].join("\n");
+
+  let md = readFileSync(markdownPath, "utf8").replace(/## Reproduction\n[\s\S]*?(?=\n## |\n---\n|$)/, "").replace(/\n{3,}/g, "\n\n");
+  const divider = md.indexOf("\n---\n");
+  md = divider === -1 ? `${md.trimEnd()}\n\n${section}` : `${md.slice(0, divider + 1)}${section}\n${md.slice(divider + 1)}`;
+  writeFileSync(markdownPath, md, "utf8");
+}
+
+/**
  * Writes the app-format JSON next to a saved .md report (same name, .json ending).
  * Returns the JSON file's path.
  */

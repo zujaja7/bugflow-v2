@@ -75,6 +75,59 @@ npm run export-json            # makes a .json for every report that doesn't hav
 npm run export-json -- --force # remakes all of them
 ```
 
+## Part 2: trying to reproduce the bug
+
+After a report is saved, the agent tries the bug in a real (hidden) Chrome
+browser and adds a **Reproduction** section to the report with one verdict:
+**reproduced**, **not reproduced** or **unsure**, plus a one-line reason.
+
+How it works:
+
+1. **The app is started if needed.** If `http://localhost:5173` already shows
+   BugFlow (e.g. you ran `npm run dev`), it's reused and left running.
+   Otherwise the agent starts it and stops it again afterwards.
+2. **A fresh, empty browser is opened.** It has none of your real bugs (those
+   live in your own browser), and the agent refuses to run if it finds any.
+   It can only reach `localhost`; every other address is blocked.
+3. **Claude plans the steps.** It's shown the report and the real page, and
+   replies with a short list of steps, such as "click", "type", "choose" and
+   "check". Claude never writes code that runs on your computer. The agent
+   carries out each step with Playwright and takes a screenshot after it.
+4. **Checks decide the verdict.**
+   - *Symptom* checks look for the bug's "Actual result". All seen →
+     reproduced. None seen → not reproduced. Some → unsure.
+   - *Control* checks prove the setup worked and the selectors find real
+     things, so a "nothing found" symptom can't pass by accident.
+   - If the app clearly doesn't have the feature the report describes (e.g. a
+     login), the verdict is **not reproduced** without running steps. If it
+     can't be checked by a browser (e.g. needs a screen reader), it's **unsure**.
+5. **Retries.** If a step can't be done or a control check fails, Claude sees
+   the error and the page, and tries again. It stops after **3 attempts or 20
+   browser steps**, whichever comes first. Then the verdict is **unsure**.
+
+Its own test bugs are the only ones it creates, edits or deletes, and they
+disappear with the test browser. No app code is changed.
+
+### Commands
+
+```bash
+npm start -- "rough note"              # write the report, then try to reproduce it
+npm start -- --no-repro "rough note"   # write the report only
+npm run reproduce -- reports/<name>.md # (re)try an already-saved report
+```
+
+### What gets saved
+
+`agent/runs/<report name>/` (ignored by git):
+
+- `summary.md`: the verdict and every step with ✓/❌ and a screenshot link
+- `attempt-N/plan.json`: the steps Claude planned
+- `attempt-N/script.spec.ts`: the same steps as ordinary Playwright code, to read or reuse
+- `attempt-N/step-NN-*.png`: a screenshot after each step
+
+Running `reproduce` again on the same report replaces its old run folder and
+its Reproduction section.
+
 ## How "possible duplicates" works
 
 The BugFlow app keeps its bugs in the browser's localStorage, which this
@@ -105,9 +158,15 @@ agent/
 │   ├── prompts.ts   # The instructions sent to Claude (edit these to change its behaviour)
 │   ├── reports.ts   # Loads earlier reports, builds the Markdown, saves .md and .json
 │   ├── export-json.ts # `npm run export-json`: JSON for older reports
+│   ├── reproduce.ts   # Part 2: attempts, retries and the verdict
+│   ├── reproduce-cli.ts # `npm run reproduce`
+│   ├── browser-steps.ts # The allowed browser steps, run with Playwright
+│   ├── app-server.ts  # Starts the app on localhost:5173 if it isn't running
 │   └── types.ts     # The shape of a bug report
 ├── reports/         # Saved reports
-├── package.json     # `npm start`, `npm run export-json`, `npm run typecheck`
+├── runs/            # Reproduction screenshots and steps
+├── known-defects.md # Bugs in the v0-buggy tag (don't fix)
+├── package.json     # `npm start`, `npm run reproduce`, `npm run export-json`, `npm run typecheck`
 └── tsconfig.json    # TypeScript settings (only used for type checking)
 ```
 
@@ -119,6 +178,8 @@ agent/
 | `claude command failed … login` | Run `claude` once and log in, then retry |
 | `SyntaxError` / `Unknown file extension ".ts"` | Your Node is too old. Upgrade to 22.18+ |
 | `Claude did not answer in time` | Network was slow. Just run it again |
+| `The app could not start` | Something else is using port 5173. Close it, or run `npm run dev` yourself |
+| `Executable doesn't exist` (browser) | Run `npx playwright install chromium` in the repo root |
 
 To check the code for type errors after editing it: `npm run typecheck`
 (uses the TypeScript already installed in the repo root).
