@@ -1,0 +1,14 @@
+{
+  "name": "bugflow-agent",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Turns rough bug notes into proper bug reports using the claude CLI.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/index.ts",
+    "typecheck": "tsc -p ."
+  }
+}

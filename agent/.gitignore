@@ -1,0 +1,3 @@
+# Saved bug reports are personal output, not code.
+reports/*
+!reports/.gitkeep
