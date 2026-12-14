@@ -2,7 +2,9 @@
 
 **Track issues, organize fixes, ship cleaner releases.**
 
-A fully functional bug tracker built from scratch in React + TypeScript. Built as a learning project during a career transition from Software QA Engineering to Development.
+[![CI](https://github.com/zujaja7/bugflow-v2/actions/workflows/ci.yml/badge.svg)](https://github.com/zujaja7/bugflow-v2/actions/workflows/ci.yml)
+
+A bug tracker built from scratch in React + TypeScript by a Software QA Engineer, to practise test automation and CI end to end: unit tests, Playwright end-to-end tests, and a GitHub Actions pipeline that runs them on every push.
 
 ---
 
@@ -23,6 +25,7 @@ A fully functional bug tracker built from scratch in React + TypeScript. Built a
 - **Persist** — bugs are saved to localStorage and survive page refresh
 - **Stats** — live bug counts by status in the Overview panel
 - **Reset filters** — clears search and filter selections
+- **Import** — adds bugs from BugFlow Agent JSON files (status New); skips bugs already in the list and never changes existing ones
 - **Responsive UI** — works on mobile and desktop
 
 ---
@@ -36,7 +39,7 @@ A fully functional bug tracker built from scratch in React + TypeScript. Built a
 | Build tool  | Vite                       |
 | Styling     | CSS (custom, no framework) |
 | Persistence | localStorage               |
-| Testing     | Playwright                 |
+| Testing     | Vitest (unit), Playwright (E2E) |
 | CI          | GitHub Actions             |
 | Deployment  | Vercel                     |
 
@@ -51,6 +54,7 @@ src/
 ├── types.ts         # TypeScript interfaces and union types
 ├── dateUtils.ts     # Timestamp formatting utilities
 ├── options.ts       # Shared dropdown option values
+├── importBugs.ts    # Import rules for agent JSON files
 ├── App.css          # App styling
 └── main.tsx         # Entry point
 ```
@@ -72,7 +76,15 @@ Open [http://localhost:5173](http://localhost:5173).
 
 ## Testing
 
-This project includes 8 Playwright end-to-end tests covering:
+This project has two layers of tests.
+
+**Unit tests (Vitest):** 16 tests: timestamp formatting in `src/dateUtils.ts`, and the import rules in `src/importBugs.ts`.
+
+```bash
+npm test -- --run
+```
+
+**End-to-end tests (Playwright):** 9 tests, written with a page object (`tests/Pages/BugPage.ts`), covering:
 
 - Create a bug
 - Validate the mandatory fields
@@ -82,10 +94,11 @@ This project includes 8 Playwright end-to-end tests covering:
 - Filter bugs
 - Reset the filters
 - Show empty state in case of no matching bugs
+- Import agent bug files (and skip ones already imported)
 
 Tests run automatically via CI on every push.
 
-Run tests:
+Run end-to-end tests:
 
 ```bash
 npx playwright test
@@ -103,25 +116,16 @@ Test reports are available as artifacts in GitHub Actions after each run.
 
 ## CI/CD
 
-This project uses GitHub Actions to run build and Playwright tests on pushes and pull requests.
+GitHub Actions runs the build, the Vitest unit tests and the Playwright end-to-end tests on every push and pull request. The Playwright HTML report is saved as a build artifact for 30 days.
 
 ---
 
-## What I Learned
+## What This Project Practises
 
-- React fundamentals — components, props, state, and controlled inputs
-- `useState` and `useEffect` hooks
-- Passing functions as props
-- TypeScript interfaces, union types, typed state, and typed props
-- localStorage persistence with JSON serialization
-- Array methods — `.map()`, `.filter()`, `.sort()`
-- Conditional rendering and empty states
-- Component decomposition and shared utility files
-- End-to-end testing with Playwright
-- Git workflow — branching, committing, merging
-- CI checks with GitHub Actions
-- Deployment with Vercel
+- Testing at two levels (unit and end-to-end), with each end-to-end test starting from a cleared `localStorage`
+- Page object pattern for readable, maintainable Playwright tests
+- A CI pipeline that blocks a broken build or failing test before it reaches `main`
 
 ---
 
-_Built by a Software QA Engineer learning to build what she used to test._
+_Built by Zujaja Hanif, Software QA Engineer._

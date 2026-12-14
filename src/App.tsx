@@ -1,6 +1,7 @@
 import "./App.css";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import BugCard from "./BugCard";
+import { formatImportMessage, importBugs } from "./importBugs";
 import type { Bug, Estimate, Priority, Severity, Status } from "./types";
 import { formatLastUpdated, getBugTimestampLabel } from "./dateUtils";
 import {
@@ -39,6 +40,8 @@ function App() {
   const [severityFilter, setSeverityFilter] = useState<Severity | "All">("All");
   const [statusFilter, setStatusFilter] = useState<Status | "All">("All");
   const [priorityFilter, setPriorityFilter] = useState<Priority | "All">("All");
+  const [importMessage, setImportMessage] = useState("");
+  const importInputRef = useRef<HTMLInputElement>(null);
   const getStatusCount = (status: Status) => {
     return bugs.filter((bug) => bug.bugStatus === status).length;
   };
@@ -134,6 +137,18 @@ function App() {
     setBugs(bugs.filter((bug) => bug.id !== id));
   };
 
+  const handleImportFiles = async (picked: File[]) => {
+    if (picked.length === 0) return;
+    const files = await Promise.all(
+      picked.map(async (file) => ({ name: file.name, text: await file.text() })),
+    );
+    const result = importBugs(bugs, files, Date.now());
+    if (result.newBugs.length > 0) {
+      setBugs((current) => [...current, ...result.newBugs]);
+    }
+    setImportMessage(formatImportMessage(result));
+  };
+
   const closeModal = () => {
     setIsModalOpen(false);
     resetForm();
@@ -176,11 +191,43 @@ function App() {
             />
           </div>
 
+          <button
+            className="import-button"
+            onClick={() => importInputRef.current?.click()}
+          >
+            Import
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".json,application/json"
+            multiple
+            hidden
+            aria-label="Import bug files"
+            onChange={(e) => {
+              const picked = Array.from(e.target.files ?? []);
+              e.target.value = ""; // lets you pick the same file again later
+              void handleImportFiles(picked);
+            }}
+          />
+
           <button className="add-bug-button" onClick={handleNewBug}>
             + New Bug
           </button>
         </div>
       </header>
+      {importMessage && (
+        <div className="import-message" role="status">
+          <span>{importMessage}</span>
+          <button
+            className="import-message-close"
+            aria-label="Dismiss import message"
+            onClick={() => setImportMessage("")}
+          >
+            ✕
+          </button>
+        </div>
+      )}
       {/*Main Content Area*/}
 
       <div className="app-layout">

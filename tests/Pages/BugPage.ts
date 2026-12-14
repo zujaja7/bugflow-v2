@@ -52,6 +52,16 @@ export class BugPage {
     await this.page.locator("#status").selectOption(status);
   }
 
+  async importBugFiles(files: { name: string; bug: object }[]) {
+    await this.page.getByLabel("Import bug files").setInputFiles(
+      files.map((file) => ({
+        name: file.name,
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(file.bug)),
+      })),
+    );
+  }
+
   async resetFilters() {
     await this.page.getByRole("button", { name: "Reset filters" }).click();
   }
