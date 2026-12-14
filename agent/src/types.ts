@@ -22,6 +22,22 @@ export interface Duplicate {
   reason: string;
 }
 
+/**
+ * A bug in the BugFlow app's own format (matches `Bug` in src/types.ts),
+ * so the app's Import button can read it.
+ */
+export interface AppBug {
+  id: number;
+  bugTitle: string;
+  bugDescription: string;
+  bugSeverity: Severity;
+  bugPriority: "";
+  bugStatus: "New";
+  bugEstimate: "";
+  createdAt: number;
+  updatedAt: number;
+}
+
 /** The finished bug report, as Claude returns it. */
 export interface BugReport {
   title: string;

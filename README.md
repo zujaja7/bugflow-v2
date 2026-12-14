@@ -25,6 +25,7 @@ A bug tracker built from scratch in React + TypeScript by a Software QA Engineer
 - **Persist** — bugs are saved to localStorage and survive page refresh
 - **Stats** — live bug counts by status in the Overview panel
 - **Reset filters** — clears search and filter selections
+- **Import** — adds bugs from BugFlow Agent JSON files (status New); skips bugs already in the list and never changes existing ones
 - **Responsive UI** — works on mobile and desktop
 
 ---
@@ -53,6 +54,7 @@ src/
 ├── types.ts         # TypeScript interfaces and union types
 ├── dateUtils.ts     # Timestamp formatting utilities
 ├── options.ts       # Shared dropdown option values
+├── importBugs.ts    # Import rules for agent JSON files
 ├── App.css          # App styling
 └── main.tsx         # Entry point
 ```
@@ -76,13 +78,13 @@ Open [http://localhost:5173](http://localhost:5173).
 
 This project has two layers of tests.
 
-**Unit tests (Vitest):** 6 tests for the timestamp formatting in `src/dateUtils.ts`.
+**Unit tests (Vitest):** 16 tests: timestamp formatting in `src/dateUtils.ts`, and the import rules in `src/importBugs.ts`.
 
 ```bash
 npm test -- --run
 ```
 
-**End-to-end tests (Playwright):** 8 tests, written with a page object (`tests/Pages/BugPage.ts`), covering:
+**End-to-end tests (Playwright):** 9 tests, written with a page object (`tests/Pages/BugPage.ts`), covering:
 
 - Create a bug
 - Validate the mandatory fields
@@ -92,6 +94,7 @@ npm test -- --run
 - Filter bugs
 - Reset the filters
 - Show empty state in case of no matching bugs
+- Import agent bug files (and skip ones already imported)
 
 Tests run automatically via CI on every push.
 

@@ -49,8 +49,31 @@ Each run takes about 20–60 seconds, because Claude is called twice.
 `2026-12-14-1855-bug-edit-severity-change-sometimes-not-saved.md`.
 Existing files are never overwritten.
 
+Each report is saved twice, with the same name:
+
+- `.md`: the readable report.
+- `.json`: the same bug in the BugFlow app's own format, for the app's **Import** button.
+
 Reports are ignored by git (see `agent/.gitignore`), so they stay on your
 machine and won't be committed.
+
+## Getting reports into the BugFlow app
+
+1. Run the app (`npm run dev` in the repo root) and click **Import**, next to **+ New Bug**.
+2. Pick one or more `.json` files from `agent/reports/`.
+3. Each one is added as a new bug with status **New**. A message says how many
+   were added and skipped. A file is skipped if that bug is already in the list
+   (even if you've since edited it), or if it isn't a valid bug file.
+   Existing bugs are never changed or deleted.
+
+Priority and estimate are left empty for you to fill in.
+
+### Reports saved before JSON files existed
+
+```bash
+npm run export-json            # makes a .json for every report that doesn't have one
+npm run export-json -- --force # remakes all of them
+```
 
 ## How "possible duplicates" works
 
@@ -80,10 +103,11 @@ agent/
 │   ├── index.ts     # The main flow: get note → ask questions → write report → save
 │   ├── claude.ts    # Runs `claude -p` and reads its reply
 │   ├── prompts.ts   # The instructions sent to Claude (edit these to change its behaviour)
-│   ├── reports.ts   # Loads earlier reports, builds the Markdown, saves the file
+│   ├── reports.ts   # Loads earlier reports, builds the Markdown, saves .md and .json
+│   ├── export-json.ts # `npm run export-json`: JSON for older reports
 │   └── types.ts     # The shape of a bug report
 ├── reports/         # Saved reports
-├── package.json     # `npm start` and `npm run typecheck`
+├── package.json     # `npm start`, `npm run export-json`, `npm run typecheck`
 └── tsconfig.json    # TypeScript settings (only used for type checking)
 ```
 

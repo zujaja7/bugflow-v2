@@ -151,3 +151,51 @@ test("shows empty state when no bugs match search", async ({ page }) => {
 
   await expect(page.getByText("No results found")).toBeVisible();
 });
+
+test("import agent bug files", async ({ page }) => {
+  const bugPage = new BugPage(page);
+  const agentBug = (id: number, title: string, bugStatus = "New") => ({
+    id,
+    bugTitle: title,
+    bugDescription: `Steps to reproduce:\n1. ${title}`,
+    bugSeverity: "Medium",
+    bugPriority: "",
+    bugStatus,
+    bugEstimate: "",
+    createdAt: 1765690000000,
+    updatedAt: 1765690000000,
+  });
+
+  await bugPage.openNewBugModal();
+  await bugPage.fillBugForm("Manual bug", "Made by hand", "High", "P1", "Open");
+  await bugPage.saveBug();
+
+  await expect(page.getByRole("button", { name: "Import" })).toBeVisible();
+  await bugPage.importBugFiles([
+    { name: "first.json", bug: agentBug(111, "Imported bug one") },
+    { name: "second.json", bug: agentBug(222, "Imported bug two", "Open") },
+  ]);
+
+  await expect(page.getByRole("status")).toHaveText(/Added 2 bugs\./);
+  const cards = page.locator(".issue-card");
+  await expect(cards).toHaveCount(3);
+  for (const title of ["Imported bug one", "Imported bug two"]) {
+    await expect(
+      cards.filter({ hasText: title }).locator(".badge.status-new"),
+    ).toBeVisible();
+  }
+
+  // Importing the same file again adds nothing.
+  await bugPage.importBugFiles([
+    { name: "first.json", bug: agentBug(111, "Imported bug one") },
+  ]);
+  await expect(page.getByRole("status")).toHaveText(
+    /Added 0 bugs, skipped 1 \(1 already in the list\)\./,
+  );
+  await expect(cards).toHaveCount(3);
+
+  // The existing bug is untouched.
+  const manual = cards.filter({ hasText: "Manual bug" });
+  await expect(manual.locator(".badge.status-open")).toBeVisible();
+  await expect(manual.locator(".badge.severity-high")).toBeVisible();
+});

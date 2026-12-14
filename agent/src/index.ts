@@ -6,7 +6,7 @@ import { createInterface } from "node:readline";
 import { relative } from "node:path";
 import { askClaude, extractJson } from "./claude.ts";
 import { questionsPrompt, reportPrompt } from "./prompts.ts";
-import { loadPastReports, saveReport, toMarkdown } from "./reports.ts";
+import { loadPastReports, saveBugJson, saveReport, toMarkdown } from "./reports.ts";
 import { SEVERITIES, type BugReport, type Clarification, type Severity } from "./types.ts";
 
 const MAX_QUESTIONS = 3;
@@ -56,11 +56,13 @@ async function main(): Promise<void> {
   const createdAt = new Date();
   const markdown = toMarkdown(report, note, clarifications, createdAt);
   const path = saveReport(markdown, report.title, createdAt);
+  const jsonPath = saveBugJson(path); // same report in the app's format, for its Import button
 
   console.log("\n" + "─".repeat(60) + "\n");
   console.log(markdown);
   console.log("─".repeat(60));
-  console.log(`\n✅ Saved to ${relative(process.cwd(), path) || path}\n`);
+  console.log(`\n✅ Saved to ${relative(process.cwd(), path) || path}`);
+  console.log(`   App import file: ${relative(process.cwd(), jsonPath) || jsonPath}\n`);
 }
 
 /** Fills in safe defaults in case Claude leaves a field out or uses an unexpected severity. */
@@ -68,7 +70,10 @@ function normalise(raw: Partial<BugReport>): BugReport {
   const severity: Severity = SEVERITIES.includes(raw.severity as Severity) ? (raw.severity as Severity) : "Medium";
   return {
     title: raw.title?.trim() || "Untitled bug",
-    steps: Array.isArray(raw.steps) && raw.steps.length ? raw.steps : ["Not provided"],
+    // Remove any "1." Claude put on a step itself — the Markdown adds the numbers.
+    steps: Array.isArray(raw.steps) && raw.steps.length
+      ? raw.steps.map((step) => String(step).replace(/^\s*\d+[.)]\s*/, ""))
+      : ["Not provided"],
     expected: raw.expected?.trim() || "Not provided",
     actual: raw.actual?.trim() || "Not provided",
     environment: raw.environment?.trim() || "Not provided",

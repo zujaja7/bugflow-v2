@@ -1,8 +1,8 @@
 // Reading earlier reports, turning a report into Markdown, and saving it to agent/reports/.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import type { BugReport, Clarification, PastReport } from "./types.ts";
+import { basename, join } from "node:path";
+import { SEVERITIES, type AppBug, type BugReport, type Clarification, type PastReport, type Severity } from "./types.ts";
 
 export const REPORTS_DIR = join(import.meta.dirname, "..", "reports");
 
@@ -76,6 +76,90 @@ export function saveReport(markdown: string, title: string, createdAt: Date): st
 
   writeFileSync(path, markdown, "utf8");
   return path;
+}
+
+/**
+ * Writes the app-format JSON next to a saved .md report (same name, .json ending).
+ * Returns the JSON file's path.
+ */
+export function saveBugJson(markdownPath: string): string {
+  const bug = bugFromMarkdown(readFileSync(markdownPath, "utf8"), basename(markdownPath));
+  const jsonPath = markdownPath.replace(/\.md$/, ".json");
+  writeFileSync(jsonPath, JSON.stringify(bug, null, 2) + "\n", "utf8");
+  return jsonPath;
+}
+
+/**
+ * Turns a saved Markdown report into a bug in the app's format.
+ * Throws if the file doesn't look like an agent report.
+ */
+export function bugFromMarkdown(markdown: string, fileName: string): AppBug {
+  const title = markdown.match(/^# (.+)$/m)?.[1]?.trim();
+  const severity = markdown.match(/^\*\*Severity:\*\* (\w+)/m)?.[1] as Severity | undefined;
+  const created = markdown.match(/^\*\*Created:\*\* (\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/m);
+  if (!title || !severity || !SEVERITIES.includes(severity) || !created) {
+    throw new Error(`${fileName} doesn't look like a BugFlow Agent report (missing title, severity or created date).`);
+  }
+
+  const [, y, mo, d, h, mi] = created.map(Number);
+  const createdAt = new Date(y, mo - 1, d, h, mi).getTime();
+  const s = readSections(markdown);
+
+  const description = [
+    `Steps to reproduce:\n${s.get("Steps to reproduce") || "Not provided"}`,
+    `Expected result: ${s.get("Expected result") || "Not provided"}`,
+    `Actual result: ${s.get("Actual result") || "Not provided"}`,
+    `Environment: ${s.get("Environment") || "Not provided"}`,
+    `Source: BugFlow Agent report ${fileName}`,
+  ].join("\n\n");
+
+  return {
+    // The same file name always gives the same id, so the app can tell
+    // when you import a report it already has.
+    id: idFromFileName(fileName.replace(/\.(md|json)$/, "")),
+    bugTitle: title,
+    bugDescription: description,
+    bugSeverity: severity,
+    bugPriority: "",
+    bugStatus: "New",
+    bugEstimate: "",
+    createdAt,
+    updatedAt: createdAt,
+  };
+}
+
+/** Splits a report into its "## Heading" sections (heading → text). */
+function readSections(markdown: string): Map<string, string> {
+  const sections = new Map<string, string>();
+  let heading: string | null = null;
+  let body: string[] = [];
+  const flush = () => {
+    if (heading) sections.set(heading, body.join("\n").trim());
+  };
+  for (const line of markdown.split("\n")) {
+    if (line.startsWith("## ")) {
+      flush();
+      heading = line.slice(3).trim();
+      body = [];
+    } else if (line.trim() === "---") {
+      flush();
+      heading = null;
+    } else if (heading) {
+      body.push(line);
+    }
+  }
+  flush();
+  return sections;
+}
+
+/** A stable whole number from a file name (FNV-1a hash). */
+function idFromFileName(name: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < name.length; i++) {
+    hash ^= name.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash || 1;
 }
 
 function slugify(text: string): string {
